@@ -1,0 +1,445 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>My Sudoku Game</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 20px 10px;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #e9d5ff, #dbeafe);
+    text-align: center;
+    color: #312e81;
+}
+
+.container {
+    max-width: 430px;
+    margin: auto;
+    background: white;
+    padding: 18px;
+    border-radius: 20px;
+    box-shadow: 0 5px 20px #8885;
+}
+
+h1 {
+    color: #7c3aed;
+    margin: 5px 0;
+}
+
+.subtitle {
+    color: #777;
+    font-size: 14px;
+}
+
+.info {
+    display: flex;
+    justify-content: space-around;
+    margin: 18px 0;
+    gap: 8px;
+}
+
+.info div {
+    background: #ede9fe;
+    padding: 10px;
+    border-radius: 10px;
+    flex: 1;
+    font-weight: bold;
+}
+
+#sudoku-grid {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    border: 3px solid #7c3aed;
+    width: 100%;
+    aspect-ratio: 1;
+    margin: auto;
+}
+
+.cell {
+    min-width: 0;
+    aspect-ratio: 1;
+    border: 1px solid #c4b5fd;
+    background: #faf5ff;
+    font-size: clamp(14px, 4.5vw, 22px);
+    font-weight: bold;
+    color: #4c1d95;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+}
+
+.cell:nth-child(3n) {
+    border-right: 3px solid #7c3aed;
+}
+
+.cell:nth-child(9n) {
+    border-right: none;
+}
+
+.cell:nth-child(n+19):nth-child(-n+27),
+.cell:nth-child(n+46):nth-child(-n+54) {
+    border-bottom: 3px solid #7c3aed;
+}
+
+.fixed {
+    background: #ddd6fe;
+    color: #312e81;
+}
+
+.selected {
+    background: #fbbf24 !important;
+}
+
+.correct {
+    color: #15803d;
+}
+
+.wrong {
+    background: #fecaca !important;
+    color: #dc2626;
+}
+
+.number-pad {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 5px;
+    margin: 18px 0;
+}
+
+.number-pad button {
+    padding: 12px 0;
+    border: none;
+    border-radius: 8px;
+    background: #8b5cf6;
+    color: white;
+    font-size: 17px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.number-pad button:active {
+    background: #5b21b6;
+}
+
+.controls {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.controls button {
+    padding: 12px 15px;
+    border: none;
+    border-radius: 10px;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.check {
+    background: #16a34a;
+}
+
+.reset {
+    background: #ec4899;
+}
+
+.clear {
+    background: #64748b;
+}
+
+#message {
+    margin-top: 15px;
+    font-weight: bold;
+    min-height: 22px;
+}
+
+@media (max-width: 350px) {
+    .container {
+        padding: 10px;
+    }
+
+    .number-pad {
+        gap: 3px;
+    }
+
+    .number-pad button {
+        font-size: 15px;
+        padding: 10px 0;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>🎮 Sudoku Game</h1>
+    <p class="subtitle">Train your brain and have fun!</p>
+
+    <div class="info">
+        <div>⏱️ Time<br><span id="timer">00:00</span></div>
+        <div>⭐ Score<br><span id="score">0</span></div>
+    </div>
+
+    <div id="sudoku-grid"></div>
+
+    <div class="number-pad" id="number-pad"></div>
+
+    <div class="controls">
+        <button class="check" onclick="checkAnswer()">✓ Check</button>
+        <button class="reset" onclick="resetGame()">↻ Reset</button>
+        <button class="clear" onclick="clearCell()">⌫ Erase</button>
+    </div>
+
+    <p id="message">Select an empty cell to start!</p>
+
+</div>
+
+<script>
+
+// Sudoku puzzle (0 means empty)
+const puzzle = [
+[5,3,0,0,7,0,0,0,0],
+[6,0,0,1,9,5,0,0,0],
+[0,9,8,0,0,0,0,6,0],
+[8,0,0,0,6,0,0,0,3],
+[4,0,0,8,0,3,0,0,1],
+[7,0,0,0,2,0,0,0,6],
+[0,6,0,0,0,0,2,8,0],
+[0,0,0,4,1,9,0,0,5],
+[0,0,0,0,8,0,0,7,9]
+];
+
+// Completed solution
+const solution = [
+[5,3,4,6,7,8,9,1,2],
+[6,7,2,1,9,5,3,4,8],
+[1,9,8,3,4,2,5,6,7],
+[8,5,9,7,6,1,4,2,3],
+[4,2,6,8,5,3,7,9,1],
+[7,1,3,9,2,4,8,5,6],
+[9,6,1,5,3,7,2,8,4],
+[2,8,7,4,1,9,6,3,5],
+[3,4,5,2,8,6,1,7,9]
+];
+
+let board = [];
+let selectedCell = null;
+let seconds = 0;
+let timerInterval;
+let score = 0;
+
+const grid = document.getElementById("sudoku-grid");
+const message = document.getElementById("message");
+
+// Create Sudoku board
+function createBoard() {
+
+    grid.innerHTML = "";
+    board = puzzle.map(row => [...row]);
+
+    for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+
+            const cell = document.createElement("div");
+            cell.classList.add("cell");
+
+            cell.dataset.row = r;
+            cell.dataset.col = c;
+
+            if (puzzle[r][c] !== 0) {
+                cell.textContent = puzzle[r][c];
+                cell.classList.add("fixed");
+            }
+
+            cell.addEventListener("click", () => {
+                selectCell(r, c);
+            });
+
+            grid.appendChild(cell);
+        }
+    }
+
+    selectedCell = null;
+}
+
+// Select a cell
+function selectCell(r, c) {
+
+    if (puzzle[r][c] !== 0) return;
+
+    selectedCell = {r, c};
+
+    document.querySelectorAll(".cell").forEach(cell => {
+        cell.classList.remove("selected");
+    });
+
+    const cell = document.querySelector(
+        `[data-row="${r}"][data-col="${c}"]`
+    );
+
+    cell.classList.add("selected");
+    message.textContent = "Choose a number!";
+}
+
+// Enter a number
+function enterNumber(num) {
+
+    if (!selectedCell) {
+        message.textContent = "Please select an empty cell!";
+        return;
+    }
+
+    const {r, c} = selectedCell;
+
+    board[r][c] = num;
+
+    const cell = document.querySelector(
+        `[data-row="${r}"][data-col="${c}"]`
+    );
+
+    cell.textContent = num;
+    cell.classList.remove("wrong", "correct");
+
+    message.textContent = "Number entered!";
+}
+
+// Create number buttons
+function createNumberPad() {
+
+    const pad = document.getElementById("number-pad");
+
+    for (let i = 1; i <= 9; i++) {
+
+        const button = document.createElement("button");
+
+        button.textContent = i;
+
+        button.onclick = () => enterNumber(i);
+
+        pad.appendChild(button);
+    }
+}
+
+// Erase selected cell
+function clearCell() {
+
+    if (!selectedCell) return;
+
+    const {r, c} = selectedCell;
+
+    board[r][c] = 0;
+
+    const cell = document.querySelector(
+        `[data-row="${r}"][data-col="${c}"]`
+    );
+
+    cell.textContent = "";
+    cell.classList.remove("wrong", "correct");
+
+    message.textContent = "Cell cleared!";
+}
+
+// Check answers
+function checkAnswer() {
+
+    let correct = 0;
+    let wrong = 0;
+    let empty = 0;
+
+    for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+
+            const cell = document.querySelector(
+                `[data-row="${r}"][data-col="${c}"]`
+            );
+
+            if (puzzle[r][c] !== 0) continue;
+
+            cell.classList.remove("wrong", "correct");
+
+            if (board[r][c] === 0) {
+                empty++;
+            }
+            else if (board[r][c] === solution[r][c]) {
+                correct++;
+                cell.classList.add("correct");
+            }
+            else {
+                wrong++;
+                cell.classList.add("wrong");
+            }
+        }
+    }
+
+    score = correct * 10;
+
+    document.getElementById("score").textContent = score;
+
+    if (wrong === 0 && empty === 0) {
+        message.textContent = "🎉 Congratulations! Sudoku completed!";
+        clearInterval(timerInterval);
+    }
+    else {
+        message.textContent =
+            `Correct: ${correct} | Wrong: ${wrong} | Empty: ${empty}`;
+    }
+}
+
+// Reset game
+function resetGame() {
+
+    createBoard();
+
+    score = 0;
+    seconds = 0;
+
+    document.getElementById("score").textContent = 0;
+    document.getElementById("timer").textContent = "00:00";
+
+    message.textContent = "Game reset! Start again.";
+
+    startTimer();
+}
+
+// Timer
+function startTimer() {
+
+    clearInterval(timerInterval);
+
+    timerInterval = setInterval(() => {
+
+        seconds++;
+
+        let minutes = Math.floor(seconds / 60);
+        let remainingSeconds = seconds % 60;
+
+        document.getElementById("timer").textContent =
+            String(minutes).padStart(2, "0") + ":" +
+            String(remainingSeconds).padStart(2, "0");
+
+    }, 1000);
+}
+
+// Start game
+createBoard();
+createNumberPad();
+startTimer();
+
+</script>
+
+</body>
+</html>
